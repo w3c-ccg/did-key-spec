@@ -41,6 +41,24 @@
             status: 'Internet-Draft',
             publisher: 'Cryptology ePrint Archive'
           },
+          'FIPS-204': {
+            title: 'Module-Lattice-Based Digital Signature Standard',
+            href: 'https://doi.org/10.6028/NIST.FIPS.204',
+            status: 'FIPS 204',
+            publisher: 'National Institute of Standards and Technology'
+          },
+          'FIPS-205': {
+            title: 'Stateless Hash-Based Digital Signature Standard',
+            href: 'https://doi.org/10.6028/NIST.FIPS.205',
+            status: 'FIPS 205',
+            publisher: 'National Institute of Standards and Technology'
+          },
+          'COSE-ML-DSA': {
+            title: 'ML-DSA for JOSE and COSE',
+            href: 'https://datatracker.ietf.org/doc/draft-ietf-cose-dilithium/',
+            status: 'Internet-Draft',
+            publisher: 'Internet Engineering Task Force (IETF)'
+          },
           'OSCORE': {
             title: 'Group OSCORE - Secure Group Communication for CoAP',
             href: 'https://datatracker.ietf.org/doc/html/draft-ietf-core-oscore-groupcomm',
@@ -359,8 +377,9 @@ components: a <em>scheme</em>, a <em>method</em>, a <em>version</em>, and a
 Check the validity of the input <em>identifier</em>. The <em>scheme</em> MUST be
 the value `did`. The <em>method</em> MUST be the value `key`. The
 <em>version</em> MUST be convertible to a positive integer value. The
-<em>multibaseValue</em> MUST be a string and begin with the letter `z`. If any
-of these requirements fail, an `invalidDid` error MUST be raised.
+<em>multibaseValue</em> MUST be a string and begin with the letter `z`
+(base58-btc) or the letter `u` (base64url, no padding). If any of these
+requirements fail, an `invalidDid` error MUST be raised.
             </li>
             <li>
 Initialize the <em>signatureVerificationMethod</em> to the result of passing
@@ -442,6 +461,8 @@ Ensure the proper key length of <em>rawPublicKeyBytes</em> based on the
                 <thead>
                   <th>Multicodec hexadecimal value</th>
                   <th>public key byte length</th>
+                  <th>Multibase header</th>
+                  <th>Fragment</th>
                   <th>Description</th>
                 </thead>
 
@@ -449,33 +470,74 @@ Ensure the proper key length of <em>rawPublicKeyBytes</em> based on the
                   <tr>
                     <td>`0xe7`</td>
                     <td>33 bytes</td>
+                    <td>`z`</td>
+                    <td><em>multibaseValue</em></td>
                     <td>secp256k1-pub - Secp256k1 public key (compressed)</td>
                   </tr>
                   <tr>
                     <td>`0xec`</td>
                     <td>32 bytes</td>
+                    <td>`z`</td>
+                    <td><em>multibaseValue</em></td>
                     <td>x25519-pub - Curve25519 public key</td>
                   </tr>
                   <tr>
                     <td>`0xed`</td>
                     <td>32 bytes</td>
+                    <td>`z`</td>
+                    <td><em>multibaseValue</em></td>
                     <td>ed25519-pub - Ed25519 public key</td>
                   </tr>
                   <tr>
                     <td>`0x1200`</td>
                     <td>33 bytes</td>
+                    <td>`z`</td>
+                    <td><em>multibaseValue</em></td>
                     <td>p256-pub - P-256 public key (compressed)</td>
                   </tr>
                   <tr>
                     <td>`0x1201`</td>
                     <td>49 bytes</td>
+                    <td>`z`</td>
+                    <td><em>multibaseValue</em></td>
                     <td>p384-pub - P-384 public key (compressed)</td>
+                  </tr>
+                  <tr>
+                    <td>`0x1210`</td>
+                    <td>1312 bytes</td>
+                    <td>`u`</td>
+                    <td>`vm`</td>
+                    <td>mldsa-44-pub - ML-DSA-44 public key [[FIPS-204]]</td>
+                  </tr>
+                  <tr>
+                    <td>`0x1211`</td>
+                    <td>1952 bytes</td>
+                    <td>`u`</td>
+                    <td>`vm`</td>
+                    <td>mldsa-65-pub - ML-DSA-65 public key [[FIPS-204]]</td>
+                  </tr>
+                  <tr>
+                    <td>`0x1212`</td>
+                    <td>2592 bytes</td>
+                    <td>`u`</td>
+                    <td>`vm`</td>
+                    <td>mldsa-87-pub - ML-DSA-87 public key [[FIPS-204]]</td>
+                  </tr>
+                  <tr>
+                    <td>`0x1220`</td>
+                    <td>32 bytes</td>
+                    <td>`u`</td>
+                    <td>`vm`</td>
+                    <td>slhdsa-sha2-128s-pub - SLH-DSA-SHA2-128s public key [[FIPS-205]]</td>
                   </tr>
                 </tbody>
               </table>
 If the byte length of <em>rawPublicKeyBytes</em> does not match the expected
 public key length for the associated <em>multicodecValue</em>, an
-`invalidPublicKeyLength` error MUST be raised.
+`invalidPublicKeyLength` error MUST be raised. If the first character of
+<em>multibaseValue</em> is not the multibase header listed for the
+<em>multicodecValue</em>, an `invalidDid` error MUST be raised, so that each
+public key has exactly one `did:key` value.
             </li>
             <li>
 Ensure the <em>rawPublicKeyBytes</em> are a proper encoding of the public key
@@ -493,9 +555,23 @@ particular feature.
             </li>
             <li>
 Set the <em>verificationMethod.id</em> value by concatenating
-<em>identifier</em>, a hash character (`#`), and the <em>multicodecValue</em>.
+<em>identifier</em>, a hash character (`#`), and the fragment listed for the
+<em>multicodecValue</em> in the table above: the <em>multibaseValue</em> where
+the table says <em>multibaseValue</em>, or the string `vm` where it says `vm`.
 If <em>verificationMethod.id</em> is not a valid DID URL, an `invalidDidUrl`
 error MUST be raised.
+<div class="note" title="Why some key types use the fragment `vm`">
+For the key types added in this version, repeating the multibase value in the
+fragment would double the size of every verification method identifier with no
+added information, since the DID already contains the whole key. For ML-DSA-65
+this is 2,615 characters for the DID versus 5,223 for the DID URL. These key
+types use the fixed fragment `vm`, as in `did:key:u...#vm`. A `did:key` DID
+Document has exactly one signature verification method and never changes, so
+a fixed fragment cannot collide or be reused, and the DID URL still contains
+the whole key. The fragment is determined by the key type, so each `did:key`
+value still has exactly one verification method identifier, and no existing
+`did:key` value resolves differently.
+</div>
             </li>
             <li>
 Set the <em>publicKeyFormat</em> value to the <em>options.publicKeyFormat</em>
@@ -550,9 +626,10 @@ the output.
 Set <em>decodedPublicKey</em> to an empty object.
             </li>
             <li>
-Decode <em>multibaseValue</em> using the base58-btc multibase alphabet and set
-<em>multicodecValue</em> to the multicodec header for the decoded value.
-Implementers are cautioned to ensure that the <em>multicodecValue</em>
+Decode <em>multibaseValue</em> using the base58-btc multibase alphabet if it
+begins with `z`, or the base64url (no padding) multibase alphabet if it begins
+with `u`, and set <em>multicodecValue</em> to the multicodec header for the
+decoded value. Implementers are cautioned to ensure that the <em>multicodecValue</em>
 is set to the result after performing varint decoding.
             </li>
             <li>
@@ -603,6 +680,16 @@ BLS12-381 is the only instance of such a key type in the current method specific
 See this document tracking its proposed standardization at IETF. See
 <a href="https://datatracker.ietf.org/doc/draft-looker-cose-bls-key-representations/">
   draft-looker-cose-bls-key-representations</a>.
+          </p>
+
+          <p class="advisement">
+ML-DSA public keys are expressed as JWKs using the Algorithm Key Pair (`AKP`)
+key type, with `alg` set to `ML-DSA-44`, `ML-DSA-65` or `ML-DSA-87` and `pub`
+set to the base64url encoding of <em>rawPublicKeyBytes</em>, as described in
+[[COSE-ML-DSA]]. This specification does not define a JWK representation for
+SLH-DSA public keys. If <em>publicKeyFormat</em> is `JsonWebKey` and the
+<em>multicodecValue</em> is `0x1220`, an `unsupportedPublicKeyType` error MUST
+be raised.
           </p>
 
           <p>
@@ -1224,6 +1311,81 @@ did:key:zDnaerx9CtbPJ1q36T5Ln5wYt3MQYeGRG5ehnPAmxcf5mDZpv
       <pre class="example nohighlight did-key"
         title="An did:key DID Document expressing a P-384 public key useful with the ECDSA"
         data-did='did:key:z82LkvCwHNreneWpsgPEbV3gu1C6NFJEBg4srfJ5gdxEsMGRJUz2sG9FE42shbn2xkZJh54'>
+      </pre>
+
+    </section>
+
+    <section class="informative">
+      <h3>SLH-DSA-SHA2-128s</h3>
+
+      <p>These DIDs always start with `did:key:uoC`.</p>
+      <pre class="example">
+did:key:uoCRW2Hoic3RiapKp2rwPXhTHpbW-hj278B52xaMB-jUCXQ
+      </pre>
+
+      <pre class="example" title="A did:key DID Document expressing an SLH-DSA-SHA2-128s public key. The verification method uses the fragment `vm`.">
+{
+  "@context": [
+    "https://www.w3.org/ns/did/v1.1"
+  ],
+  "id": "did:key:uoCRW2Hoic3RiapKp2rwPXhTHpbW-hj278B52xaMB-jUCXQ",
+  "verificationMethod": [
+    {
+      "id": "did:key:uoCRW2Hoic3RiapKp2rwPXhTHpbW-hj278B52xaMB-jUCXQ#vm",
+      "type": "Multikey",
+      "controller": "did:key:uoCRW2Hoic3RiapKp2rwPXhTHpbW-hj278B52xaMB-jUCXQ",
+      "publicKeyMultibase": "uoCRW2Hoic3RiapKp2rwPXhTHpbW-hj278B52xaMB-jUCXQ"
+    }
+  ],
+  "authentication": [
+    "did:key:uoCRW2Hoic3RiapKp2rwPXhTHpbW-hj278B52xaMB-jUCXQ#vm"
+  ],
+  "assertionMethod": [
+    "did:key:uoCRW2Hoic3RiapKp2rwPXhTHpbW-hj278B52xaMB-jUCXQ#vm"
+  ],
+  "capabilityDelegation": [
+    "did:key:uoCRW2Hoic3RiapKp2rwPXhTHpbW-hj278B52xaMB-jUCXQ#vm"
+  ],
+  "capabilityInvocation": [
+    "did:key:uoCRW2Hoic3RiapKp2rwPXhTHpbW-hj278B52xaMB-jUCXQ#vm"
+  ]
+}
+      </pre>
+
+    </section>
+
+    <section class="informative">
+      <h3>ML-DSA-44</h3>
+
+      <p>These DIDs always start with `did:key:ukC`. The DID Document has the
+same shape as the SLH-DSA example above; its verification method identifier is
+the DID followed by `#vm`.</p>
+      <pre class="example" style="white-space: pre-wrap; word-break: break-all;">
+did:key:ukCSKreMjUYGeZoNFZBqrhWBK8xoKjWUGUK5lbZnAq2SWrQwNvtsyaJbK_kaP6yykHLqELrNWHMVvSCTfVXcuVKgv-Nl-p4yci6u6rfyYGnzwS1QRLTdPd7l__P6FbRaDB_N9WX13wV0cJHFc5Ukqp7P9wg9TN7foWMgmiMamIYw3PMXowAIATwGopYTvK2batwAeZ0GVUBekVPN6cktARxfx8zQtdyD5vjArc8LdeIfTHkJYU4UQ_WzO4-BE9AUvVWwGEXhmBUJoOBOXmaWKc26v3Cbj-Wjh0JU72UHWLt6qXeenySCrhe1xWUn5ym98CrTy5F_sVvw0yKc5On1MNG3KnT45hfJzPuI26djZvITZur1oEql80JRbBUZ7Bu1vEzKQyZ6Eyp4BD1fN1PlItoeKnFwQEE4YxdX9Ch0ohVqY4y7pzHmYl-BvyKa7uQZJPxgaiEWOeHusygNqld4pdKUacUG37Q1lSmmcCzW2x4POMaNDbyUh5s6Ev0ErQyiphNsXIZMP0H4to3ceji8pMzZSY1SvEsqJlPlg7d_21pv11I_OlUs5tVN4egCiC4jvsXTV8dhV3SWF6ni3S8guecbXfqfWD9EVfkW61xig9YkJkfOJUbAsovNb2gy2i_5s87EuAnnSnCGQya_YKC6vieSTLdS0efmZzIVIvh1Ey43mJ_O5zDx1NT9vDHVy_l4-t4YfMBOaH7z2Xx15WVTwg4vsiBGv3uapYguCQCFAV8-UQrOdf_2YYuvZkc5DN8d7SAVlY44HvmSN9V7VbeccpcFwR_9stYx1OLboUV4g57vcVtLmFpy-e4VlRV2YRJVuECflzmjAvKyjjNhJ9t3fbHFEQkRcfD6Tenp0nrzHAXtnDs7djSR6UCVMWGCUOR4HKNM73AwoSx0gmx5gHMHyZOOC6pC7jOryM4CkjH8ZEpsnivksUvmLTZzjLRRAcgq-7pEhssZr4jmIM1hjaLPlQQftDzhsISkZLHY-2bm061OfkDCa6HUGxN2bx8vPKvt_v4N_83KcdbsG3XYTBUTPpJtZrHgL4gnqvqWPkOSBcXIrwYSNxA8KZW9x_IV6glg-HZ4s1BhQCqXwKCMum-xTqRB6PAY7gOi0yAef3mqORjZW9TtB0dsQgFG08szZGtByuO-sts9jKieqeU5EOcwYFY1AGDzJtvFaYYopkQ7i9dyTOuPDf1WXPnTJnJlurmqqEOZyyd8-OL8-IUCjAFvD1dNchOO4yGmQqfkCMBRA1EwuQ1ZjJMy-8hGtiG5BLIJrYuKObiSTQF-D0hTP3aD5PPggSQ4PVNciuBD-4BPzertlnc1UAmiAIPc1U1DCoGvdf0sNyJJoqat0nI1eCUilxZlIbQ3qKfifAslmQDHhdVTo-gzd0Qdj84NmHYYHyBgz-MDbq9E5qL5dFcUfG9d63QF35txa0x0LAvfHpHWO-tE34DFERZi2nRrwj8q323YCQW9DWYRjeKR6bPN2Aajan3veLwouWIVsHBpK_rIokdpAoFyhWvmaHsYCGdvDLKRPC0bEnhlQs2g4Bli3afuD3McEr4cNXPaLxST2Y6zzT20poUSYE5arAe5OCv5DOJJOGQ7aw-HgDwW2afhoHnD5Qb6_jD7MeH7mKH6_kcrSOLikg2fCBVmWAHr2kd4bLqz7Lt05Fb-trz34Hm1skJzEyCYApunbgXQiEQR7z4jMUmqFiXrGaUP2q-fwvDSfOkzvWIQDpDhMZ2_ASJslKSX6eCRp
+      </pre>
+
+    </section>
+
+    <section class="informative">
+      <h3>ML-DSA-65</h3>
+
+      <p>These DIDs always start with `did:key:ukS`. The DID Document has the
+same shape as the SLH-DSA example above; its verification method identifier is
+the DID followed by `#vm`.</p>
+      <pre class="example" style="white-space: pre-wrap; word-break: break-all;">
+did:key:ukSRUOEuiDLD5Xph8guWvnm7p_-23n2WZuG8ca62fRvUkePWUjeTcq4q3lP8ufndKYqNVGqrNRNT3QkU468BcmFMtPQyDPmykeOcYEfmLgLHvMIm-fL2kBIbu4GGBxmmDYadsBkskwN3TuxX0-qMCmjwy6H6xP7S2d-15GL6c5D6oID4m64XKD-lw9pVpN_ohVdfvton9h1_Q00PGaY1m54RVPN7__HQMZNasFkz3f-m5lA8OTmd7zR6rcI-Q19ZRkkWU0cS2W6Q0Oi3lQG1SN7meLVWJ3MKLQ3ZN_kG37dCKdj4_Fk0U7OQzSIfAowh4WOpQt1PMgwTmmLIbK48y6JgwXrwYIkckNG9rlL8BWaLQtq4inprF9xOqQZVa85eMS2YRGSwYjZQTWe7ZIF80orqLhvjYTjZNAxVBAMINyeVqOSv5xbFtx8Bi7-Gv8F8Lhngo_Iud5C1actW1dFi-t2ugQZaiIae0ka6H4k1MFpuaNvaeD0n_9O8usaJOytsLqJYbt02CCgJOvCZ-u0OQXqVxOLCR5HtyCdb7Rl7U7atIs155N6mFOLeLXEHEWkb-4G7NHl14yXPykCRKnvIZ7Ue05xdzobzIUeEzmE1JGd0lANQjZZ556_GSQM6qDwUsJjwLD_HNWB477t2_LxH2OSzfrs2TEv9qNFa8tZ7fK5yNvLRbS6wOL91dWyFdErUXhKyLOjhuskG4qUKZJ2XGmtpCQ34kp5vjaqzxeOCkH1-dgHR1koQ15krLcDdN0BUpFFbZ6eWVnydxF-YEH5rhELGiGloM3H2u0Ip7tlVJQZ6m2f3GGaqAjE1I1JRv200VBmg_2DKuJ_QjCWJUjQ9qNNq57ehzWesj_G2k_Qi2BEom0B2Ri8BihJBIvw5QxW_EpjZH_EZZihCVuOQScne_SvDXfzGplKfkq4vrIFLfUdMe-gfsTtrwe83zpHWBxSFnoXTDvz-sjderzjWDYFdbC-fkocKL-ps5dPOpEDfsPclq4ERX77uVLKAdCzsWVAz5Bo-3zDDOT0vmOm_z-yNVoOm2Nc2A0Gh4CsypXSu1NAWM-QLNGVKEpLBmWxmCE1YVzWsTqRNkyrPRCzOGnwZY1zxEA5k5JYifUMFbWb45mOId6gzy9na9yD5IS1ZBiHG9_W32DmQGAL7K9lMut_3VWWdz-rcMO5UReSgaGDP4ttb3lnK9_LFpozGhzTqEoMSDVkzV8K4gNf1UPVowfgxrOR6raHVaK4BXGqNfUjKfwfnJN4so-fPaTx4_Fpg__ts3uZ7rXw242NT5c8GpFkd7VdiAvqlbRvjLUQMHlRUQj256MWA9NVfiTT_oCLcfQ-xNZB3qGKSgti4XgypxVOHq2C8Fe3DneI4mwFweOWx4hzNVq71d0TX-Bva6JsmwkMFTa2r4qUCQK75mFfNWNpvu_1ZSGn4QyyGOpMaDKmKxj1J72YmjsKXmvKsSUYjjVQTMVJ7-hzlZcRqNkaPjjlII8wafWkc5e7LmcDEPhcdZFcd5ei3mt7towrljNOD2zK6Gho3Lx2RB7151p2O7J2KMIRpG3lZDJ7f0iMDqfaUdMzNSmaDyGsi77PoNJ1_peaOOWZCG9y1rAH-Ad25KV3unczPRBPNeXfqCtUdhVi60ndUokPBhZGP_e0SwxBHadeVwl0_8_Kg0vDm3huNavyOqr6soswEQV3uBrUk3knCHI2iyxDX3kx8A2z4EX3j4zLfppBn1iSbBNF0JsNnE9HVqISkUZjg01sH8LOF3dFioVYRRWTZWaCCBZE-2kW-0MlKtesYmOuB3xoxFf6P6lhE7Nv4B_ukL5FXQnUY-EX9FzA2chCZOLo4k6-eNbCDyhboQwWNwfkTKieVOtr0o4OV22_jsh_X42udhNuQHtF1UURiUwypOv9-1KoxcGkedGk99MnXPyyrS7OE7ttD2FJjoE4rdFUpYb6W6bQ9q-8EbebEhgPLlHdyyeAEaT-W5U3ze4MBAtxIPGJzyWJ34kPgIHFbrNjlR-GbaIe-7Zpez0VInmlT4JpUkcz5-1FYYdCFUw5mUFxIncyJ9zpC_7_vhb-1cBSlln1JBX3uuv-zAXI6qr4KQLrcZBLuxPLlYdAu7pbdTgtnjSUN7AeZHFPKf6jT67x06xXdt-KeSUcT6OuykTbKzfCVG-PA1CkG8jpXdzbEI1i5Ry6KL3-fb4BcVYtkTrzcUd7BPQ68VOrZ0dpuHPTX8pDSDRSUN5G8_ELBLkm61M0g4iboU-WraaPoHUnrnB6h-r9Bg-YCKuIDnWDv-upWJc-76Rks4oiDPk-w4zLCU5b-gPA0pzBncV51-hPT4gVFh2t1aHaAmvjeRaDjE1Ft55uX9Pnp9x00r6u56STTUa1PMeAGcM5IGYDroL05cDtFO80Zk4cnCo6ZgIWf_qFe-pOERM15c61eu_UyAYhx77_PXYgBLRUjC5y7YJ2FQFlrEf_NgrYCo_p8HlIPNED5IKxpCv-HnKs9yA23PZ1Be2Gbjoe4Yf6dtrHOjgL6Yg7d1KmXX3RKlN3MvC-fkHOGyUPGkSp85JT-iBGvAGnIxWaveWbb52q0ZoeVHBxi2ojz2nCauU8Eubu7_iVTmsA
+      </pre>
+
+    </section>
+
+    <section class="informative">
+      <h3>ML-DSA-87</h3>
+
+      <p>These DIDs always start with `did:key:uki`. The DID Document has the
+same shape as the SLH-DSA example above; its verification method identifier is
+the DID followed by `#vm`.</p>
+      <pre class="example" style="white-space: pre-wrap; word-break: break-all;">
+did:key:ukiQMrTEkiWcCW3Lhgb_hCTmmrwFY59JQ8AVsmif_zkMBSbLvxmp6F6fTUjFZv1Zrqw0QDVtDhv9rDXB07dVwKNXjX37X3rZd2XzpHEHdhPuYhHAqAqd8ZXKjBqqQJLYv9O82eBmV7Wl7uS3LeT2LcUBM3DPxon5drWFERa_dPsmc1TQi451Q0I1vziy-YXFIGVHlSDLQB00AcDo0m051ewtNfb5RX_JfNEmPmtwTTMImSOeS7nUT7rtDTLkGsvfFGeNUbfn3s7qDsl-gcPgkLZ8APoOGpDAkZyuQMpZF-AFJmJ90ls4J7Co8y3brTyLyA-UuB5931QN-LQfIwvX2fGGJpcbdmdO00ndG9lMXIjl_78YhWJqcmdBKaXo4l-jvECFU0S8p5SEDlntW2Dw5MEepOxUyRWifsxpMvrhKh0Cf6Dm-WwRxXW6TectEO0ZdwshJo6F81zbcUT5-3zMGienKH2yc0OFC5T0ns1KUkLQel-X9Hmffatem6fcnIccT1N0lcT8dIjBf8IiX7Tp26ceJuxnh1K2gbmpUogfMO4bhG8L7TNOHxp_5uC9pUYpP04f4VMoEtkCv8aECV6Wa8CGI537pi1LIC_RNyEyhzWkjqScwf4uKe6DKCijikFQgyORQfLOIrnCl0qkS7D-dxBL0PiyI3IblgGX12qwWxTqoJlY8QJeRloJ-J9UYrDHjGj_HIdn6IwE7dRGtWCHmtNQJPx_Q_i5YXl3FiS-lHTAyR3DTz2fW6bslu73cncauXzLrdUSEopaSEiMBFhIUExMAc0w-8RqolAjqTvQgHJVpGgtHzMKBlou6bW8B0comKDdtaQM9WNuGmDOYCb-J-4u2V-4xOVgU9T1lWNhsTlqLnPft_8gU-I52Y6ZUwJj6meRJkehSRlca-Jxh9OTQot7lD1PwLNTyF7zBny2CDTkRn8yIY1WAy8CsUO1wXh5KXc9hy8xSNLIPJCftk_PhyhiDFMVWFl_e3RrCq6u1CBVFdDggm2VGaA2TCxedvK6bOLwR9kTbFsF_f_qeXTlrT2j4c6a0KTIL34GuTqO40AOX4GIjz4V4SS9A3NPQHWnAzTRivmUvAbR-_hQMPObFpTm9YXAXi0W7JRYBBcsR8MI5sfOqi5PN0AZatHB9QKnO3BXDrvMsquMky2KbH5Ort53yQ0l1k1dWVV3kHvUlH9MuFLn5NjU1Yre7lRVl_BtMz2Meeyg0uj8MaRx5olWQmd6Bp522lcWtdUV1rorzwmVJUV9BvQQdykUDGkFyc0asVRF_yTeDwW-vrDB40JqvE-VRM-ywNiMcKfgSW2SrsDUOfjJO1HCXQhAMhwxPqceJZPjLZdpX5jBvWQ9O7OwW75yOSVwwRBSqYRNSINxcprb4QwXDGJiv_2fik-dFcbv9XookWKzViAFBZ09Gy4IdC5EcsnSBis-raTQ6F8SVn0Ut1FRjseXhIkDpY7VGgDDi-ToVlPONw8lmrgqYhX-eofkCg1kn71_w-ERr1eOTbyO1PWNgZIp1seaFbieyiqPInrcP7xouULLQDHVH4wp4R5Oo2M0XGCRrVhseuanstMd26dSWjhTVMYlEhjTaJ6emlKXjDuTWwy_1_U5298sQ7g2ESwV29t1q1OuD1GUat6Zpqo8YDaXHIIPeRZTHBloqUb_JZEamaq1VjtbRwzo9Ls4xlbVrbTv7MtOdUK7f6Eh5PvUhr9wWHjDJDNcP5qhOX0DsHRLlpQjduvESkE557dw9SGdCmX7uEK2kQTRAbgU2HWw3VjNzcZsPgvEdQXOTDDou0U1nDXwTIQwRUqmgIwbreysPE0YDhjcrAs66utALILM99uhJTDYIGCV1lWrO_s86Hk3XhyB6huAoULBY1kdhl6AKNrtVwVBYnDhZ4V_6CwCuTYAZ_8eMnFqvvlMgLz3wRxJbsjK4gvR3xi43wXRK-qYt4sDisJtKwp62WC7jBzK6o2fewzlSoBvVeEycMomQu0i14mVRFoAy1mFMKts2JKn9tO-7Mn9Cgu5c8heVKh9-MmH-b-6-6TeUIvbtPLdyEHCJZIxH_MRb0U_HEzUCubEYvJ7Ry-JKgnn5OwfwJ9aOaLw_uAjcALkBTVd-eG6Si5b1aXgoGq3amN_6Y0l4kn0iRXeaIuCWxV2A0rwIpKxub2ckmaYR9oU94tH4leGkSLOtpNKEcPpbBLsnH0VjItVpje73hD78A558G9btgucFMNhEDUcBMmBI6cA_WLOfBis-lWWM8hQlqz88cgAXRtPXc1hSWkZvlqGrQUZbMgWf8Af568-fiicHRKk-NEKJiWy5Q_v7QDdRzxefwUjOOrDIsCsZ-8cpXI37TjQF4RQYwCyLOLKOX-ooXbO5qqJVg9bBLyFvz9LxD07VIXeqpSqMfUTDQ4G7nhCzappPV15oEcOPrVzrkUpq542qcFUXEOkM3mPJ0AneCKbyEhV5doOQkujFLtgcCW_-zOloXdM9e7MSgq9VlPW2rz2rvRrVTwY3zC4Kg9BZc6YwzMy2mIdKGPOSr3zYfTDedYmMKZbV9NrY1DxBnr6R2lXMqKdUCOCY5jIzSj8ANstvF35j2ZPXHPfb0MOMHrfBVRzhwjKqfK1D_UW2byin_MpxIJlW7HZ6US8N_TdFgnOO0dceGktUz7_Alxxtfzb_i9lsMydmg_00E2CmrYbi2ujWjjAudTensDxeYfnE4h7AhLWnPPPcfMuaPiN5Raoo6BRP0eebWo153ntMGl7ARcOX3Vn7GeZirEuwFoyvW2ZkM0diOrkofDQ1E21pPOb76sTz5VSE7mnPYM1ULTfD9Ed-9TCQ87Lxqz5m2OYrwhrVAdcrAMGX3pfuN-RBvraOdhoAJbp2kJe2NM2AbnXzYWPFMEbHHpMaEDGDIy9h8zZvBK-Jb507sGYkhQd3vphTcFbKTXETIrY80gPnI0018m0TznYPp2pTUURggY09L86R-LP28JxoojI88mhf5EwV-q-7JXm_dauzjvqzenjYmYnWXJ-QebO1_07HKMFGqFkoB29N7HNbWvdKoTQEfqfZHwxz96fIJZcXni1G8Qgnq-7EWSdX5Hny3jOmD14oXfGqQSD0OGM0RmuFGL-gjGf_ImhNjI0FcbwyHv5P3opRGro4q_5F1-DFv9mAggBFfbVQsEkpl08xpFwppmPqt-_7rZAz-TbUGxGPcPi12jxF-jlPzoSBOJfpQjUteRjQUoNhDDpcNCyTx4h_1RDywjtC4W5m3ac3ahhYNOJD_MCONUQX7c2Z9WuurRDm9ay5HHcbuiE43ST2F_LDT6qt5GDGJIqjJNhcbgglqoNrzKqp3guZwwtpG5oq9fCuY7ZD2ivordXTfeQFhtXK5aujmwTcsjD0u-15k-VVE2p3FOGkZ2XHKDVZkeg5Ey3enGTFq3hgCa4fo4h0vrrGizE5W71QmlBwX9tqpZz2Crnxj9I1bxnaqjw
       </pre>
 
     </section>
