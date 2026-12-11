@@ -846,6 +846,15 @@ Reading a `did:key` value is a matter of deterministically expanding  the
 value to a DID Document. This process is described in Section <a
 href="#create"></a>.
         </p>
+
+        <p>
+When dereferencing a `did:key` DID URL whose fragment is `vm`, an
+implementation MUST treat the fragment as if it were the
+<em>multibaseValue</em> of the DID. For example,
+`did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK#vm` identifies the
+same verification method as
+`did:key:z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK#z6MkhaXgBZDvotDkL5257faiztiGiC2QtKLGpbnnEGta2doK`.
+        </p>
       </section>
 
       <section class="normative">
